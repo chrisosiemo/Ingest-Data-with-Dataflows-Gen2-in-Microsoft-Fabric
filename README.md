@@ -1,0 +1,2 @@
+# Ingest-Data-with-Dataflows-Gen2-in-Microsoft-Fabric
+Different types of datasets come from a wide variety of data sources across different data scenarios, including data replication, external storage references, batch datasets, and real-time data streams. You ingest and transform these datasets through Fabric's integration tools. Data lands in OneLake, the centralized data storage for all of Fabric. 
