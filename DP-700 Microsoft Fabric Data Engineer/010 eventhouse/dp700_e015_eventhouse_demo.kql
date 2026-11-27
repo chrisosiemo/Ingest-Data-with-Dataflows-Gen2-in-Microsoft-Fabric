@@ -1,0 +1,99 @@
+// Create website visits table
+.create table e015_website_visits (
+    visit_id: string,
+    visit_timestamp: datetime,
+    page: string
+)
+
+// Ingest initial website visits with timestamps
+.ingest inline into table e015_website_visits with (format='csv') <|
+"v001","2025-01-01T09:15:00Z","Home"
+"v002","2025-01-01T11:30:00Z","Contact"
+"v003","2025-01-02T14:45:00Z","Home"
+"v004","2025-01-03T08:05:00Z","Pricing"
+"v005","2025-01-03T20:10:00Z","Blog"
+
+// Query table contents
+e015_website_visits
+| order by visit_timestamp asc
+
+// Create materialized view WITHOUT backfill
+.create async materialized-view with (
+    docString = "Daily website visits without backfill"
+) e015_mv_daily_visits_no_backfill
+on table e015_website_visits
+{
+    e015_website_visits
+    | extend visit_day = bin(visit_timestamp, 1d)
+    | summarize visit_count = count() by visit_day
+}
+
+// Query the materialized view without backfill
+e015_mv_daily_visits_no_backfill
+| order by visit_day asc
+
+// Create materialized view WITH backfill
+.create async materialized-view with (
+    backfill = true,
+    effectiveDateTime = datetime(2024-12-01T00:00:00Z),
+    docString = "Daily website visits with backfill"
+) e015_mv_daily_visits_with_backfill
+on table e015_website_visits
+{
+    e015_website_visits
+    | extend visit_day = bin(visit_timestamp, 1d)
+    | summarize visit_count = count() by visit_day
+}
+
+// Query the materialized view with backfill
+e015_mv_daily_visits_with_backfill
+| order by visit_day asc
+
+// Show materialized views in the database
+.show materialized-views
+
+// Ingest new website visits
+.ingest inline into table e015_website_visits with (format='csv') <|
+"v006","2025-01-04T10:10:00Z","Home"
+"v007","2025-01-04T12:30:00Z","Contact"
+
+// Query table contents again
+e015_website_visits
+| order by visit_timestamp asc
+
+// Query materialized view without backfill after new ingestions
+e015_mv_daily_visits_no_backfill
+| order by visit_day asc
+
+// Query materialized view with backfill after new ingestions
+e015_mv_daily_visits_with_backfill
+| order by visit_day asc
+
+
+// Create a simple function to get website visits for a given page
+.create-or-alter function get_daily_visits_per_page(pageName:string)
+{
+    e015_website_visits
+    | where page == pageName
+    | extend visit_day = bin(visit_timestamp, 1d)
+    | summarize visit_count = count() by visit_day
+}
+
+// Query the function to see visits to the 'Home' page
+get_daily_visits_per_page("Home")
+| order by visit_day asc
+
+// Query the function to see visits to the 'Blog' page
+get_daily_visits_per_page("Blog")
+| order by visit_day asc
+
+
+
+// Drop old materialized views and table if they exist
+//.drop materialized-view e015_mv_daily_visits_no_backfill ifexists
+
+//.drop materialized-view e015_mv_daily_visits_with_backfill ifexists
+
+//.drop table e015_website_visits ifexists
+
+//.drop function get_daily_visits_per_page ifexists
